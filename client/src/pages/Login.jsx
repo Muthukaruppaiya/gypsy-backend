@@ -10,28 +10,6 @@ function greeting() {
   return 'Good evening';
 }
 
-// Decorative preview of the desk for the brand panel. Not real data.
-function DeskPreview() {
-  return (
-    <div className="login-preview" aria-hidden="true">
-      <div className="lp-card lp-main">
-        <span className="lp-label">Still to collect</span>
-        <strong>₹2,40,000</strong>
-        <span className="lp-meter"><span style={{ width: '64%' }} /></span>
-      </div>
-      <div className="lp-row">
-        <div className="lp-card lp-chip"><Icon name="phone" /><span><b>3</b> calls due</span></div>
-        <div className="lp-card lp-chip"><Icon name="servers" /><span><b>12</b> live</span></div>
-      </div>
-      <div className="lp-card lp-list">
-        <span><i className="lp-dot hot" />Call back · 10:30 am</span>
-        <span><i className="lp-dot" />Server renewal · Friday</span>
-        <span><i className="lp-dot ok" />Payment logged</span>
-      </div>
-    </div>
-  );
-}
-
 export default function Login({ mode }) {
   const isRegister = mode === 'register';
   const { login, register } = useAuth();
@@ -116,10 +94,6 @@ export default function Login({ mode }) {
             <strong>Gypsy Desk</strong>
           </div>
         </div>
-        <div className="login-pitch">
-          <h1>Projects, calls, and money in one place.</h1>
-          <DeskPreview />
-        </div>
       </section>
 
       <section className="login-panel">
@@ -138,7 +112,7 @@ export default function Login({ mode }) {
           </div>
 
           {health === null && (
-            <p className="banner" role="alert">Cannot reach the server. Start it with npm run dev.</p>
+            <p className="banner" role="alert">Cannot reach the server.</p>
           )}
           {closed && <p className="banner" role="alert">Sign-up is closed. Ask an admin for a login.</p>}
           {error && <p className="banner" role="alert">{error}</p>}

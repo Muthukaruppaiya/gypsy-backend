@@ -44,6 +44,52 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
+export async function uploadFile(path, file) {
+  const token = localStorage.getItem('token');
+  const body = new FormData();
+  body.append('file', file);
+  let response;
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body,
+    });
+  } catch {
+    throw new Error('Could not reach the desk. Check your connection and that the server is running.');
+  }
+  const text = await response.text();
+  let data = null;
+  if (text) {
+    try { data = JSON.parse(text); } catch { data = null; }
+  }
+  if (response.status === 401) {
+    localStorage.removeItem('token');
+    window.location.assign('/login');
+  }
+  if (!response.ok) throw new Error(data?.error || 'Could not upload that file.');
+  return data;
+}
+
+export async function downloadFile(path, name) {
+  const token = localStorage.getItem('token');
+  const response = await fetch(path, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (response.status === 401) {
+    localStorage.removeItem('token');
+    window.location.assign('/login');
+  }
+  if (!response.ok) throw new Error('Could not download that file.');
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export async function downloadCsv() {
   const token = localStorage.getItem('token');
   const response = await fetch('/api/projects/export.csv', {

@@ -31,9 +31,11 @@ export default function QuickSearch({ open, onClose, isAdmin }) {
     { label: 'Follow-ups · Due now', to: '/leads/due', icon: 'leads' },
     { label: 'Follow-ups · Later', to: '/leads/later', icon: 'leads' },
     { label: 'Projects', to: '/projects', icon: 'projects' },
+    ...(isAdmin ? [{ label: 'Calls', to: '/calls', icon: 'phone' }] : []),
     { label: 'New project', to: '/projects/new', icon: 'plus' },
     ...(isAdmin ? [
       { label: 'Payments', to: '/payments', icon: 'payments' },
+      { label: 'Server details', to: '/server-details', icon: 'servers' },
       { label: 'Server log', to: '/servers', icon: 'servers' },
       { label: 'Timeline', to: '/timeline', icon: 'timeline' },
       { label: 'Automation', to: '/automation', icon: 'auto' },
@@ -50,8 +52,11 @@ export default function QuickSearch({ open, onClose, isAdmin }) {
       if (match(page.label)) out.push({ ...page, group: 'Go to', sub: '' });
     }
     for (const project of projects) {
-      if (match(project.clientName, project.leadBy, project.url, project.serverName, project.ip)) {
+      if (match(project.clientName, project.leadBy, project.url)) {
         out.push({ label: project.clientName, sub: `${project.status}${project.leadBy ? ` · ${project.leadBy}` : ''}`, to: `/projects/${project.id}`, icon: 'projects', group: 'Projects' });
+      }
+      if (isAdmin && term && [project.serverName, project.ip, project.serverUsername].filter(Boolean).join(' ').toLowerCase().includes(term)) {
+        out.push({ label: project.clientName, sub: 'Server details', to: `/server-details/${project.id}`, icon: 'servers', group: 'Servers' });
       }
     }
     for (const lead of leads) {
@@ -61,7 +66,7 @@ export default function QuickSearch({ open, onClose, isAdmin }) {
       }
     }
     return term ? out.slice(0, 30) : out.filter((item) => item.group === 'Go to');
-  }, [q, pages, projects, leads]);
+  }, [q, pages, projects, leads, isAdmin]);
 
   useEffect(() => {
     setActive(0);
@@ -133,7 +138,6 @@ export default function QuickSearch({ open, onClose, isAdmin }) {
             );
           })}
         </ul>
-        <p className="search-foot"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
       </div>
     </div>
   );

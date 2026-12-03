@@ -95,7 +95,6 @@ export default function Account() {
         <label className="field">
           <span>New password</span>
           <input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={8} required />
-          <small>At least 8 characters.</small>
         </label>
         <label className="field">
           <span>Confirm new password</span>

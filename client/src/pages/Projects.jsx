@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, downloadCsv } from '../api';
 import { useAuth } from '../auth';
-import { dueLabel, dueTone, inr, STATUSES, urlLinks } from '../format';
+import { inr, phoneLinks, STATUSES, urlLinks } from '../format';
 import { Empty, Icon, Loading, PageHead, statusKey, useToast, usePageTitle } from '../components/ui';
 
 export default function Projects() {
@@ -12,6 +12,7 @@ export default function Projects() {
   const { isAdmin } = useAuth();
   const [params, setParams] = useSearchParams();
   const [projects, setProjects] = useState(null);
+  const [calls, setCalls] = useState([]);
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState(false);
   const status = params.get('status') || '';
@@ -20,7 +21,8 @@ export default function Projects() {
 
   useEffect(() => {
     api('/api/projects').then(setProjects).catch((err) => setError(err.message));
-  }, []);
+    if (isAdmin) api('/api/leads').then((data) => setCalls(data.leads || [])).catch(() => {});
+  }, [isAdmin]);
 
   const leads = useMemo(
     () => [...new Set((projects || []).map((project) => project.leadBy).filter(Boolean))].sort(),
@@ -48,7 +50,8 @@ export default function Projects() {
     if (status && project.status !== status) return false;
     if (lead && project.leadBy !== lead) return false;
     if (q) {
-      const blob = [project.clientName, project.leadBy, project.serverName, project.ip, project.url, project.serverOs, project.notes]
+      const call = calls.find((lead) => lead.projectId === project.id);
+      const blob = [project.clientName, project.leadBy, project.url, project.notes, call?.phone, call?.note]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
@@ -102,7 +105,7 @@ export default function Projects() {
           <span className="sr">Search projects</span>
           <input
             type="search"
-            placeholder={isAdmin ? 'Search client, server, IP or URL' : 'Search client, lead or notes'}
+            placeholder={isAdmin ? 'Search client, phone or note' : 'Search client, lead or notes'}
             value={q}
             onChange={(event) => setFilter('q', event.target.value)}
           />
@@ -171,11 +174,11 @@ export default function Projects() {
                   <tr>
                     <th>Client</th>
                     <th>Lead</th>
-                    {isAdmin && <th>Server</th>}
+                    {isAdmin && <th>Phone</th>}
+                    {isAdmin && <th>What they said</th>}
                     <th>Budget</th>
                     <th>Paid</th>
                     <th>Open</th>
-                    {isAdmin && <th>Renewal</th>}
                     <th>URL</th>
                   </tr>
                 </thead>
@@ -191,14 +194,7 @@ export default function Projects() {
                     >
                       <td><Link className="client-link" to={`/projects/${project.id}`}>{project.clientName}</Link></td>
                       <td>{project.leadBy || <span className="muted">—</span>}</td>
-                      {isAdmin && (
-                        <td>
-                          <div>{project.serverName || <span className="muted">—</span>}</div>
-                          <div className="muted tiny">
-                            {[project.serverOs, project.monthlyServerCost ? `${inr(project.monthlyServerCost)} / mo` : ''].filter(Boolean).join(' · ')}
-                          </div>
-                        </td>
-                      )}
+                      {isAdmin && <CallCells project={project} calls={calls} />}
                       <td>{inr(project.payment)}</td>
                       <td>
                         {project.payment ? (
@@ -209,13 +205,6 @@ export default function Projects() {
                         ) : <span className="muted">—</span>}
                       </td>
                       <td>{project.balance ? <span className="money-due">{inr(project.balance)}</span> : project.payment != null ? <span className="money-clear">Clear</span> : <span className="muted">—</span>}</td>
-                      {isAdmin && (
-                        <td className="due-cell">
-                          {project.serverDueDay
-                            ? <span className={`tone tone-${dueTone(project.daysUntilDue)}`}>{dueLabel(project.daysUntilDue, project.nextDueDate)}</span>
-                            : <span className="muted">—</span>}
-                        </td>
-                      )}
                       <td className="url-cell">
                         {urlLinks(project.url).length
                           ? urlLinks(project.url).map((link) => (
@@ -230,7 +219,7 @@ export default function Projects() {
             </div>
 
             <ul className="project-cards mobile-only">
-              {rows.map((project) => <ProjectCard key={project.id} project={project} isAdmin={isAdmin} />)}
+              {rows.map((project) => <ProjectCard key={project.id} project={project} call={calls.find((lead) => lead.projectId === project.id)} isAdmin={isAdmin} />)}
             </ul>
           </section>
         );
@@ -247,10 +236,25 @@ function paidPct(project) {
 }
 
 // Phone layout: one tappable card per project, showing only the fields that have values.
-function ProjectCard({ project, isAdmin }) {
+function callFor(project, calls) {
+  return calls.find((lead) => lead.projectId === project.id) || null;
+}
+
+function CallCells({ project, calls }) {
+  const call = callFor(project, calls);
+  const links = phoneLinks(call?.phone);
+  return (
+    <>
+      <td>{links ? <a href={links.tel}>{call.phone}</a> : <span className="muted">—</span>}</td>
+      <td className="note-cell">{call?.note || <span className="muted">—</span>}</td>
+    </>
+  );
+}
+
+function ProjectCard({ project, call, isAdmin }) {
   const pct = paidPct(project);
   const link = urlLinks(project.url)[0];
-  const meta = [project.leadBy, isAdmin ? project.serverName : null].filter(Boolean);
+  const meta = [project.leadBy, isAdmin ? call?.phone : null].filter(Boolean);
   return (
     <li className={`project-card status-${statusKey(project.status)}`}>
       <Link className="project-card-link" to={`/projects/${project.id}`} aria-label={`Open ${project.clientName}`} />
@@ -269,16 +273,14 @@ function ProjectCard({ project, isAdmin }) {
       ) : (
         <p className="pc-meta muted">No budget set</p>
       )}
-      {((isAdmin && project.serverDueDay) || link) && (
+      {(isAdmin && call?.note) || link ? (
         <div className="pc-tags">
-          {isAdmin && project.serverDueDay && (
-            <span className={`pc-tag tone-${dueTone(project.daysUntilDue)}`}><Icon name="servers" />{dueLabel(project.daysUntilDue, project.nextDueDate)}</span>
-          )}
+          {isAdmin && call?.note && <span className="pc-tag">{call.note}</span>}
           {link && (
             <a className="pc-tag pc-url" href={link.href} target="_blank" rel="noreferrer"><Icon name="arrow" />{link.label}</a>
           )}
         </div>
-      )}
+      ) : null}
     </li>
   );
 }

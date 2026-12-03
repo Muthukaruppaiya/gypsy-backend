@@ -227,7 +227,7 @@ export default function Payments() {
             <input
               value={form.note}
               onChange={(event) => setForm({ ...form, note: event.target.value })}
-              placeholder="e.g. Advance, UPI, second instalment"
+              placeholder=""
             />
           </label>
           <div className="form-actions">

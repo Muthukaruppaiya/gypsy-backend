@@ -174,10 +174,12 @@ export default function Layout() {
             {dueCalls.length > 0 && <span className="badge">{dueCalls.length}</span>}
           </NavLink>
           <NavLink to="/projects"><Icon name="projects" /> Projects</NavLink>
+          {isAdmin && <NavLink to="/calls"><Icon name="phone" /> Calls</NavLink>}
           {isAdmin && (
             <>
               <p className="nav-label">Money &amp; servers</p>
               <NavLink to="/payments"><Icon name="payments" /> Payments</NavLink>
+              <NavLink to="/server-details"><Icon name="servers" /> Server details</NavLink>
               <NavLink to="/servers">
                 <Icon name="servers" /> Server log
                 {serverOpen > 0 && <span className="badge">{serverOpen}</span>}
@@ -234,10 +236,10 @@ export default function Layout() {
         <div className="sheet-back" onClick={() => setAddOpen(false)}>
           <div className="sheet" role="dialog" aria-label="Add something" onClick={(event) => event.stopPropagation()}>
             <p className="kicker">Add</p>
-            <Link className="sheet-item" to="/leads/new"><Icon name="phone" /><span><strong>Log a call</strong><small>Note what a client said and set a reminder</small></span></Link>
-            <Link className="sheet-item" to="/projects/new"><Icon name="projects" /><span><strong>New project</strong><small>Add a client to the book</small></span></Link>
-            {isAdmin && <Link className="sheet-item" to="/payments"><Icon name="money" /><span><strong>Log a payment</strong><small>Money received for software</small></span></Link>}
-            {isAdmin && <Link className="sheet-item" to="/servers"><Icon name="servers" /><span><strong>Log hosting</strong><small>This month's server collection</small></span></Link>}
+            <Link className="sheet-item" to="/leads/new"><Icon name="phone" /><span><strong>Log a call</strong></span></Link>
+            <Link className="sheet-item" to="/projects/new"><Icon name="projects" /><span><strong>New project</strong></span></Link>
+            {isAdmin && <Link className="sheet-item" to="/payments"><Icon name="money" /><span><strong>Log a payment</strong></span></Link>}
+            {isAdmin && <Link className="sheet-item" to="/servers"><Icon name="servers" /><span><strong>Log hosting</strong></span></Link>}
           </div>
         </div>
       )}

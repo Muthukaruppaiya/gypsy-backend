@@ -7,9 +7,9 @@ import { clock, dayLabel } from '../leadTime';
 import { ConfirmButton, Empty, Icon, Loading, PageHead, useToast, usePageTitle } from '../components/ui';
 
 const VIEWS = {
-  due: { title: 'Due now', empty: 'No calls due. You are all caught up.' },
-  later: { title: 'Later', empty: 'Nothing scheduled. Log a call to set a reminder.' },
-  closed: { title: 'Closed', empty: 'Closed and converted leads show up here.' },
+  due: { title: 'Due now', empty: 'No calls due.' },
+  later: { title: 'Later', empty: 'Nothing scheduled.' },
+  closed: { title: 'Closed', empty: 'None closed.' },
 };
 
 function initials(name) {
@@ -35,6 +35,7 @@ function LeadRow({ lead, now, busy, grouped, onConvert, onSnooze, onStatus, onRe
       <div className="lead-main">
         <div className="lead-title">
           <h3>{lead.clientName}</h3>
+          {lead.source && <span className="pill pill-dev">{lead.source}</span>}
           {links && (
             <span className="contact-links">
               <a className="phone-link" href={links.tel} aria-label={`Call ${lead.clientName}`}><Icon name="phone" />{lead.phone}</a>
@@ -42,7 +43,8 @@ function LeadRow({ lead, now, busy, grouped, onConvert, onSnooze, onStatus, onRe
             </span>
           )}
         </div>
-        <p className="lead-note">{lead.note}</p>
+        {lead.email && <p className="tiny"><a href={`mailto:${lead.email}`}>{lead.email}</a></p>}
+        <p className="lead-note" style={{ whiteSpace: 'pre-line' }}>{lead.note}</p>
         <p className="lead-owner">
           <span className="avatar-sm" aria-hidden="true">{initials(lead.callerName)}</span>
           {lead.callerName || 'Unassigned'}
@@ -77,7 +79,7 @@ function LeadRow({ lead, now, busy, grouped, onConvert, onSnooze, onStatus, onRe
 
 export default function FollowUps() {
   const { view } = useParams();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const navigate = useNavigate();
   const notify = useToast();
   const [params, setParams] = useSearchParams();
@@ -85,7 +87,8 @@ export default function FollowUps() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const who = params.get('who') || 'mine';
+  const whoDefault = isAdmin ? 'all' : 'mine';
+  const who = params.get('who') || whoDefault;
   const q = params.get('q') || '';
   usePageTitle(VIEWS[view] ? `Follow-ups · ${VIEWS[view].title}` : 'Follow-ups');
 
@@ -116,7 +119,7 @@ export default function FollowUps() {
     const all = (data?.leads || []).filter((lead) => {
       if (who === 'mine' && lead.calledBy !== user?.id && lead.calledBy != null) return false;
       if (q) {
-        const blob = [lead.clientName, lead.phone, lead.note, lead.callerName].filter(Boolean).join(' ').toLowerCase();
+        const blob = [lead.clientName, lead.phone, lead.email, lead.note, lead.callerName].filter(Boolean).join(' ').toLowerCase();
         if (!blob.includes(q.toLowerCase())) return false;
       }
       return true;
@@ -235,7 +238,7 @@ export default function FollowUps() {
               role="radio"
               aria-checked={who === value}
               className={`seg${who === value ? ' on' : ''}`}
-              onClick={() => setParam('who', value, 'mine')}
+              onClick={() => setParam('who', value, whoDefault)}
             >
               {label}
             </button>
@@ -252,7 +255,7 @@ export default function FollowUps() {
 
       {data && rows.length === 0 && (
         <Empty action={view !== 'closed' ? <Link className="btn" to="/leads/new">Log a call</Link> : null}>
-          {q ? `No leads match “${q}”.` : who === 'mine' && (data.leads || []).length ? `${VIEWS[view].empty} Switch to Everyone to see the team's leads.` : VIEWS[view].empty}
+          {q ? `No leads match “${q}”.` : VIEWS[view].empty}
         </Empty>
       )}
 

@@ -76,11 +76,25 @@ const statements = [
   )`,
   `CREATE INDEX IF NOT EXISTS leads_follow_idx ON leads (status, follow_up_at)`,
   `CREATE INDEX IF NOT EXISTS leads_called_by_idx ON leads (called_by)`,
+  // Enquiries from the website are leads with a source and an email.
+  `ALTER TABLE leads ADD COLUMN IF NOT EXISTS email TEXT`,
+  `ALTER TABLE leads ADD COLUMN IF NOT EXISTS source TEXT`,
   // Roles: existing callers become sales; the first account is made admin if no admin exists.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'sales'`,
   `UPDATE users SET role = 'admin'
    WHERE id = (SELECT MIN(id) FROM users)
      AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin')`,
+  `CREATE TABLE IF NOT EXISTS server_files (
+    id SERIAL PRIMARY KEY,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    original_name TEXT NOT NULL,
+    stored_name TEXT NOT NULL,
+    mime TEXT,
+    size_bytes INTEGER NOT NULL CHECK (size_bytes >= 0),
+    uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS server_files_project_idx ON server_files (project_id)`,
 ];
 
 export async function migrate() {

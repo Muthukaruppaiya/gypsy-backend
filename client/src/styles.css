@@ -331,30 +331,6 @@ tbody tr:hover td { background: #faf6ee; }
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
 }
 .brand-kicker.light { color: #e2a04a; }
-.login-pitch { display: grid; gap: 36px; max-width: 520px; }
-.login-pitch h1 { font-size: clamp(40px, 4.4vw, 60px); line-height: 1.02; color: #f6f1e7; }
-
-.login-preview { display: grid; gap: 12px; max-width: 420px; }
-.lp-card {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 18px; padding: 16px 18px;
-  backdrop-filter: blur(6px);
-}
-.lp-main { display: grid; gap: 6px; }
-.lp-label { color: #b7c7be; font-size: 13px; }
-.lp-main strong { font-family: var(--display); font-size: 34px; font-weight: 560; letter-spacing: -0.03em; }
-.lp-meter { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-.lp-meter span { display: block; height: 100%; background: #e2a04a; }
-.lp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.lp-chip { display: flex; align-items: center; gap: 10px; color: #d5e4dc; font-size: 14px; }
-.lp-chip .icon { color: #e2a04a; }
-.lp-chip b { color: #f6f1e7; font-size: 18px; }
-.lp-list { display: grid; gap: 10px; color: #d5e4dc; font-size: 14px; }
-.lp-list span { display: flex; align-items: center; gap: 10px; }
-.lp-dot { width: 8px; height: 8px; border-radius: 50%; background: #8aa396; }
-.lp-dot.hot { background: #f08f6f; }
-.lp-dot.ok { background: #4fbf8b; }
 
 .login-panel { display: grid; place-items: center; padding: 40px 32px; }
 .login-card { width: min(400px, 100%); display: grid; gap: 14px; }
@@ -1462,3 +1438,11 @@ kbd {
   .login-card .login-head { text-align: center; }
   .login-card .login-who { margin-left: auto; margin-right: auto; }
 }
+
+.note-cell { max-width: 320px; white-space: normal; }
+.call-phone { font-size: 18px; font-weight: 750; margin: 0 0 8px; }
+.file-list { list-style: none; display: grid; gap: 8px; margin: 0 0 14px; padding: 0; }
+.file-list li { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.file-pick { width: fit-content; }
+.file-pick input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pc-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

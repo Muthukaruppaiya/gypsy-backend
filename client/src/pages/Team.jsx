@@ -4,8 +4,8 @@ import { useAuth } from '../auth';
 import { ConfirmButton, Empty, Loading, PageHead, useToast, usePageTitle } from '../components/ui';
 
 const ROLE_INFO = {
-  admin: { label: 'Admin', blurb: 'Everything: servers, passwords, payments, hosting log, team.' },
-  sales: { label: 'Sales', blurb: 'Leads, follow-ups, and projects without server details.' },
+  admin: { label: 'Admin' },
+  sales: { label: 'Sales' },
 };
 
 const BLANK = { name: '', email: '', password: '', role: 'sales' };
@@ -91,15 +91,6 @@ export default function Team() {
 
       {error && <p className="banner">{error}</p>}
 
-      <section className="role-cards">
-        {Object.entries(ROLE_INFO).map(([key, info]) => (
-          <article key={key} className={`role-card role-${key}`}>
-            <span className={`role-badge role-${key}`}>{info.label}</span>
-            <p>{info.blurb}</p>
-          </article>
-        ))}
-      </section>
-
       <section className="split pay-split">
         <article className="card">
           <div className="card-head">
@@ -166,7 +157,6 @@ export default function Team() {
           <label className="field">
             <span>Starting password</span>
             <input type="text" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} minLength={8} required autoComplete="off" />
-            <small>At least 8 characters. They can change it under Account.</small>
           </label>
           <div className="field">
             <span>Role</span>
@@ -184,7 +174,6 @@ export default function Team() {
                 </button>
               ))}
             </div>
-            <small>{ROLE_INFO[form.role].blurb}</small>
           </div>
           <div className="form-actions">
             <button className="btn" type="submit" disabled={busy}>{busy ? 'Adding…' : 'Add to the team'}</button>

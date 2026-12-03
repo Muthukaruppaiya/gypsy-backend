@@ -9,6 +9,8 @@ import Payments from './pages/Payments';
 import ServerLog from './pages/ServerLog';
 import Timeline from './pages/Timeline';
 import FollowUps from './pages/FollowUps';
+import Calls from './pages/Calls';
+import ServerDetails from './pages/ServerDetails';
 import LeadForm from './pages/LeadForm';
 import Automation from './pages/Automation';
 import Account from './pages/Account';
@@ -65,11 +67,14 @@ export default function App() {
         <Route path="/leads/new" element={<LeadForm />} />
         <Route path="/leads/:id/edit" element={<LeadForm />} />
         <Route path="/leads/:view" element={<FollowUps />} />
+        <Route path="/calls" element={<AdminOnly><Calls /></AdminOnly>} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/new" element={<ProjectForm />} />
         <Route path="/projects/:id" element={<ProjectForm />} />
         <Route path="/payments" element={<AdminOnly><Payments /></AdminOnly>} />
         <Route path="/servers" element={<AdminOnly><ServerLog /></AdminOnly>} />
+        <Route path="/server-details" element={<AdminOnly><ServerDetails /></AdminOnly>} />
+        <Route path="/server-details/:id" element={<AdminOnly><ServerDetails /></AdminOnly>} />
         <Route path="/timeline" element={<AdminOnly><Timeline /></AdminOnly>} />
         <Route path="/automation" element={<AdminOnly><Automation /></AdminOnly>} />
         <Route path="/team" element={<AdminOnly><Team /></AdminOnly>} />

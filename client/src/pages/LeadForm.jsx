@@ -127,7 +127,7 @@ export default function LeadForm() {
             </label>
             <label className="field">
               <span>Phone</span>
-              <input type="tel" inputMode="tel" value={form.phone} onChange={(event) => set('phone', event.target.value)} maxLength={30} placeholder="+91 98765 43210" />
+              <input type="tel" inputMode="tel" value={form.phone} onChange={(event) => set('phone', event.target.value)} maxLength={30} />
             </label>
             <label className="field">
               <span>Handled by</span>
@@ -150,7 +150,7 @@ export default function LeadForm() {
             <textarea
               value={form.note}
               onChange={(event) => set('note', event.target.value)}
-              placeholder="What they need, budget hints, when they want to start"
+              placeholder=""
               maxLength={1000}
               rows={5}
               required

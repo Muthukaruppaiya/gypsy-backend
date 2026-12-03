@@ -4,6 +4,8 @@ import { encrypt } from '../crypto.js';
 import { isAdmin, requireAdmin, requireAuth } from '../middleware.js';
 import { buildOverview, forRole, hasHostedServer, toProject } from '../domain.js';
 import { validateProject } from '../validate.js';
+import { safeOriginalName, storedPath, unlinkStored, upload } from '../uploads.js';
+import fs from 'fs';
 
 const router = asyncRouter();
 
@@ -226,19 +228,16 @@ router.put('/:id', async (req, res) => {
 
   const project = parsed.value;
   const current = existing.rows[0];
-  let passwordValue = current.server_password;
-  if (!isAdmin(req)) {
-    // Sales edits never touch server fields: keep what is stored.
-    Object.assign(project, {
-      serverName: current.server_name,
-      serverOs: current.server_os,
-      ip: current.ip,
-      serverUsername: current.server_username,
-      serverDueDay: current.server_due_day,
-      monthlyServerCost: current.monthly_server_cost,
-    });
-  } else if (project.clearPassword) passwordValue = null;
-  else if (project.serverPassword) passwordValue = encrypt(project.serverPassword);
+  // Server name, login, and hosting cost are edited only on the server-details page.
+  const passwordValue = current.server_password;
+  Object.assign(project, {
+    serverName: current.server_name,
+    serverOs: current.server_os,
+    ip: current.ip,
+    serverUsername: current.server_username,
+    serverDueDay: current.server_due_day,
+    monthlyServerCost: current.monthly_server_cost,
+  });
 
   const { rows } = await query(
     `UPDATE projects SET
@@ -280,11 +279,134 @@ router.put('/:id', async (req, res) => {
   res.json(forRole(toProject(await findProject(id)), req.user.role));
 });
 
+router.put('/:id/server', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid project.' });
+  const existing = await query('SELECT * FROM projects WHERE id = $1', [id]);
+  if (!existing.rows[0]) return res.status(404).json({ error: 'Project not found.' });
+  const current = toProject(existing.rows[0], true);
+  const parsed = validateProject({
+    clientName: current.clientName,
+    leadBy: current.leadBy,
+    status: current.status,
+    payment: current.payment,
+    url: current.url,
+    notes: current.notes,
+    serverName: req.body.serverName,
+    serverOs: req.body.serverOs,
+    ip: req.body.ip,
+    serverUsername: req.body.serverUsername,
+    serverDueDay: req.body.serverDueDay,
+    monthlyServerCost: req.body.monthlyServerCost,
+    serverPassword: req.body.serverPassword,
+    clearPassword: req.body.clearPassword,
+  });
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
+  const project = parsed.value;
+  let passwordValue = existing.rows[0].server_password;
+  if (project.clearPassword) passwordValue = null;
+  else if (project.serverPassword) passwordValue = encrypt(project.serverPassword);
+  await query(
+    `UPDATE projects SET
+      server_name = $1,
+      server_os = $2,
+      ip = $3,
+      server_username = $4,
+      server_password = $5,
+      server_due_day = $6,
+      monthly_server_cost = $7,
+      updated_at = NOW()
+     WHERE id = $8`,
+    [
+      project.serverName,
+      project.serverOs,
+      project.ip,
+      project.serverUsername,
+      passwordValue,
+      project.serverDueDay,
+      project.monthlyServerCost,
+      id,
+    ],
+  );
+  res.json(forRole(toProject(await findProject(id)), req.user.role));
+});
+
+function toFile(row) {
+  return {
+    id: Number(row.id),
+    name: row.original_name,
+    size: Number(row.size_bytes),
+    mime: row.mime,
+    createdAt: row.created_at,
+  };
+}
+
+router.get('/:id/files', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid project.' });
+  const { rows } = await query(
+    'SELECT * FROM server_files WHERE project_id = $1 ORDER BY created_at DESC, id DESC',
+    [id],
+  );
+  res.json(rows.map(toFile));
+});
+
+router.post('/:id/files', requireAdmin, upload.single('file'), async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid project.' });
+  if (req.rejectedType) {
+    if (req.file) await unlinkStored(req.file.filename);
+    return res.status(400).json({ error: 'Upload a PDF, image, spreadsheet, document, zip, or key file (.ppk, .pem).' });
+  }
+  if (!req.file) return res.status(400).json({ error: 'Choose a file.' });
+  const project = await query('SELECT id FROM projects WHERE id = $1', [id]);
+  if (!project.rows[0]) {
+    await unlinkStored(req.file.filename);
+    return res.status(404).json({ error: 'Project not found.' });
+  }
+  const { rows } = await query(
+    `INSERT INTO server_files (project_id, original_name, stored_name, mime, size_bytes, uploaded_by)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING *`,
+    [id, safeOriginalName(req.file.originalname), req.file.filename, req.file.mimetype || null, req.file.size, req.user.id],
+  );
+  res.status(201).json(toFile(rows[0]));
+});
+
+router.get('/:id/files/:fileId', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  const fileId = Number(req.params.fileId);
+  if (!Number.isInteger(id) || !Number.isInteger(fileId)) return res.status(400).json({ error: 'Invalid file.' });
+  const { rows } = await query(
+    'SELECT * FROM server_files WHERE id = $1 AND project_id = $2',
+    [fileId, id],
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'File not found.' });
+  const full = storedPath(rows[0].stored_name);
+  if (!full || !fs.existsSync(full)) return res.status(404).json({ error: 'File not found.' });
+  res.download(full, rows[0].original_name);
+});
+
+router.delete('/:id/files/:fileId', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  const fileId = Number(req.params.fileId);
+  if (!Number.isInteger(id) || !Number.isInteger(fileId)) return res.status(400).json({ error: 'Invalid file.' });
+  const { rows } = await query(
+    'DELETE FROM server_files WHERE id = $1 AND project_id = $2 RETURNING stored_name',
+    [fileId, id],
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'File not found.' });
+  await unlinkStored(rows[0].stored_name);
+  res.status(204).end();
+});
+
 router.delete('/:id', requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid project.' });
+  const files = await query('SELECT stored_name FROM server_files WHERE project_id = $1', [id]);
   const { rowCount } = await query('DELETE FROM projects WHERE id = $1', [id]);
   if (!rowCount) return res.status(404).json({ error: 'Project not found.' });
+  for (const row of files.rows) await unlinkStored(row.stored_name);
   res.status(204).end();
 });
 

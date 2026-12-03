@@ -24,6 +24,8 @@ function toLead(row) {
     id: Number(row.id),
     clientName: row.client_name,
     phone: row.phone,
+    email: row.email,
+    source: row.source,
     note: row.note,
     followUpAt: iso(row.follow_up_at),
     status: row.status,
@@ -198,8 +200,9 @@ router.post('/:id/convert', async (req, res) => {
     ? new Date(when).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
     : '';
   const notes = [
-    'Opened from a cold call.',
+    existing.source === 'Website' ? 'Came from the website.' : 'Opened from a cold call.',
     existing.phone ? `Phone: ${existing.phone}` : null,
+    existing.email ? `Email: ${existing.email}` : null,
     existing.note ? `They said: ${existing.note}` : null,
     pretty ? `Follow-up was ${pretty}.` : null,
   ].filter(Boolean).join('\n');

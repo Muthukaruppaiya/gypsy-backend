@@ -39,10 +39,10 @@ function Meter({ value, label, dark }) {
 function buildAgenda({ data, leads, userId, isAdmin }) {
   const now = Date.now();
   const items = [];
-  const mine = leads
-    .filter((lead) => lead.status === 'Open' && (lead.calledBy === userId || lead.calledBy == null))
+  const visible = leads
+    .filter((lead) => lead.status === 'Open' && (isAdmin || lead.calledBy === userId || lead.calledBy == null))
     .sort((a, b) => new Date(a.followUpAt) - new Date(b.followUpAt));
-  const due = mine.filter((lead) => new Date(lead.followUpAt).getTime() <= now);
+  const due = visible.filter((lead) => new Date(lead.followUpAt).getTime() <= now);
 
   for (const lead of due.slice(0, 3)) {
     items.push({
@@ -50,9 +50,9 @@ function buildAgenda({ data, leads, userId, isAdmin }) {
       tone: 'urgent',
       icon: 'phone',
       title: `Call ${lead.clientName}`,
-      sub: `${followUpLabel(lead.followUpAt).split(' · ')[0]}${lead.note ? ` · ${lead.note}` : ''}`,
+      sub: [lead.phone, followUpLabel(lead.followUpAt).split(' · ')[0], lead.note].filter(Boolean).join(' · '),
       phone: lead.phone,
-      to: '/leads/due',
+      to: isAdmin ? '/calls' : '/leads/due',
       action: 'Open',
     });
   }
@@ -60,7 +60,7 @@ function buildAgenda({ data, leads, userId, isAdmin }) {
     items.push({
       key: 'more-calls', tone: 'urgent', icon: 'leads',
       title: `${due.length - 3} more call${due.length - 3 === 1 ? '' : 's'} due`,
-      sub: 'Oldest first on the follow-ups page', to: '/leads/due', action: 'See all',
+      to: isAdmin ? '/calls' : '/leads/due', action: 'See all',
     });
   }
 
@@ -97,7 +97,7 @@ function buildAgenda({ data, leads, userId, isAdmin }) {
 
   const endOfDay = new Date();
   endOfDay.setHours(23, 59, 59, 999);
-  const laterToday = mine.filter((lead) => {
+  const laterToday = visible.filter((lead) => {
     const when = new Date(lead.followUpAt).getTime();
     return when > now && when <= endOfDay.getTime();
   });
@@ -105,15 +105,15 @@ function buildAgenda({ data, leads, userId, isAdmin }) {
     items.push({
       key: `today-${lead.id}`, tone: 'quiet', icon: 'clock',
       title: `${clock(lead.followUpAt)} · ${lead.clientName}`,
-      sub: lead.note || 'Call back later today',
+      sub: [lead.phone, lead.note].filter(Boolean).join(' · '),
       phone: lead.phone,
-      to: '/leads/later', action: 'Open',
+      to: isAdmin ? '/calls' : '/leads/later', action: 'Open',
     });
   }
   return { items, dueCount: due.length };
 }
 
-function TodayCard({ agenda, hasLeads }) {
+function TodayCard({ agenda }) {
   const { items } = agenda;
   const urgent = items.filter((item) => item.tone === 'urgent').length;
   return (
@@ -127,7 +127,6 @@ function TodayCard({ agenda, hasLeads }) {
           <span className="all-clear-icon"><Icon name="check" /></span>
           <div>
             <strong>All clear</strong>
-            <p className="muted">{hasLeads ? 'No calls due and nothing urgent. Good time to log new calls.' : 'Start by logging your first call or adding a project.'}</p>
           </div>
         </div>
       ) : (
@@ -447,7 +446,7 @@ export default function Dashboard() {
       </header>
 
       <section className="desk-grid">
-        <TodayCard agenda={agenda} hasLeads={leads.length > 0} />
+        <TodayCard agenda={agenda} />
         <MoneyCard data={data} isAdmin={admin} />
       </section>
 

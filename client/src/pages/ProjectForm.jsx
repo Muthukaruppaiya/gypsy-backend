@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import { dueLabel, inr, STATUSES, urlLinks } from '../format';
+import { followUpLabel, inr, phoneLinks, STATUSES, urlLinks } from '../format';
 import { Empty, Loading, PageHead, statusKey, useToast, usePageTitle } from '../components/ui';
 
 const EMPTY = {
@@ -10,31 +10,21 @@ const EMPTY = {
   leadBy: '',
   status: 'Under Discussion',
   payment: '',
-  serverName: '',
-  serverOs: '',
-  ip: '',
-  serverUsername: '',
-  serverPassword: '',
-  serverDueDay: '',
-  monthlyServerCost: '',
   url: '',
   notes: '',
-  clearPassword: false,
-  hasPassword: false,
 };
 
 export default function ProjectForm() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY);
-  const [leads, setLeads] = useState(['Muthu', 'Vicky', 'Dinesh', 'Lin']);
+  const [leads, setLeads] = useState([]);
+  const [call, setCall] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(Boolean(id));
   const [confirming, setConfirming] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [logged, setLogged] = useState(0);
-  const [due, setDue] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [saved, setSaved] = useState(JSON.stringify(EMPTY));
   const topRef = useRef(null);
@@ -68,32 +58,23 @@ export default function ProjectForm() {
       setForm(EMPTY);
       setSaved(JSON.stringify(EMPTY));
       setLogged(0);
-      setDue(null);
+      setCall(null);
       return;
     }
     setLoading(true);
     setLoadError('');
     setConfirming(false);
-    setShowPassword(false);
     api(`/api/projects/${id}`)
       .then((project) => {
         setLogged(project.received || 0);
-        setDue(project.serverDueDay ? { days: project.daysUntilDue, date: project.nextDueDate } : null);
         const next = {
           ...EMPTY,
           clientName: project.clientName || '',
           leadBy: project.leadBy || '',
           status: project.status,
           payment: project.payment ?? '',
-          serverName: project.serverName || '',
-          serverOs: project.serverOs || '',
-          ip: project.ip || '',
-          serverUsername: project.serverUsername || '',
-          serverDueDay: project.serverDueDay ?? '',
-          monthlyServerCost: project.monthlyServerCost ?? '',
           url: project.url || '',
           notes: project.notes || '',
-          hasPassword: project.hasPassword,
         };
         setForm(next);
         setSaved(JSON.stringify(next));
@@ -109,18 +90,18 @@ export default function ProjectForm() {
   const budget = form.payment === '' ? null : Number(form.payment);
   const open = budget == null || Number.isNaN(budget) ? null : Math.max(budget - logged, 0);
 
-  async function reveal() {
-    try {
-      const data = await api(`/api/projects/${id}/reveal`, { method: 'POST', body: {} });
-      const value = data.serverPassword || '';
-      setForm((current) => ({ ...current, serverPassword: value, clearPassword: false }));
-      // A revealed password is not an edit, so keep it out of the unsaved check.
-      setSaved((current) => JSON.stringify({ ...JSON.parse(current), serverPassword: value, clearPassword: false }));
-      setShowPassword(true);
-    } catch (err) {
-      setError(err.message);
+  useEffect(() => {
+    if (!id || !isAdmin) {
+      setCall(null);
+      return;
     }
-  }
+    api('/api/leads')
+      .then((data) => {
+        const linked = (data.leads || []).filter((lead) => lead.projectId === Number(id));
+        setCall(linked[0] || null);
+      })
+      .catch(() => {});
+  }, [id, isAdmin]);
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -131,29 +112,19 @@ export default function ProjectForm() {
       leadBy: form.leadBy,
       status: form.status,
       payment: form.payment,
-      serverName: form.serverName,
-      serverOs: form.serverOs,
-      ip: form.ip,
-      serverUsername: form.serverUsername,
-      serverDueDay: form.serverDueDay,
-      monthlyServerCost: form.monthlyServerCost,
       url: form.url,
       notes: form.notes,
-      clearPassword: form.clearPassword,
     };
-    if (form.serverPassword) payload.serverPassword = form.serverPassword;
     try {
       const result = await api(id ? `/api/projects/${id}` : '/api/projects', {
         method: id ? 'PUT' : 'POST',
         body: payload,
       });
       if (id) {
-        const next = { ...form, serverPassword: '', clearPassword: false, hasPassword: result.hasPassword };
+        const next = { ...form };
         setForm(next);
         setSaved(JSON.stringify(next));
-        setShowPassword(false);
         setLogged(result.received || 0);
-        setDue(result.serverDueDay ? { days: result.daysUntilDue, date: result.nextDueDate } : null);
         notify(`${result.clientName} saved.`);
       } else {
         setSaved(JSON.stringify(form));
@@ -214,13 +185,13 @@ export default function ProjectForm() {
         meta={id ? (
             <div className="head-meta">
               <span className={`pill pill-${statusKey(form.status)}`}>{form.status}</span>
-              {isAdmin && due && <span className="muted tiny">Server renewal {dueLabel(due.days, due.date)}</span>}
               {urlLinks(form.url).slice(0, 1).map((link) => (
                 <a key={link.label} className="tiny" href={link.href} target="_blank" rel="noreferrer">Open site ↗</a>
               ))}
             </div>
           ) : null}
       >
+        {isAdmin && id && <Link className="btn secondary" to={`/server-details/${id}`}>Server details</Link>}
         <Link className="btn secondary" to="/projects" onClick={goBack}>Back</Link>
       </PageHead>
       {error && <p className="banner">{error}</p>}
@@ -274,20 +245,17 @@ export default function ProjectForm() {
             <span style={{ width: `${Math.min(100, Math.round((logged / budget) * 100))}%` }} />
           </div>
         )}
-        {isAdmin && (id ? (
+        {isAdmin && id && (
           <Link className="btn secondary fit" to={`/payments?project=${id}`} onClick={goBack}>Log a payment for this project</Link>
-        ) : (
-          <p className="hint">You can log payments once the project is saved.</p>
-        ))}
-        {!isAdmin && <p className="hint">Payments are logged by an admin. Tell them when the client pays.</p>}
+        )}
       </section>
 
       <section className="card form-card">
         <h2>Website &amp; notes</h2>
         <div className="grid-2">
           <label className="field span-2">
-            <span>URL <small>(separate several with commas)</small></span>
-            <input value={form.url} onChange={(event) => set('url', event.target.value)} placeholder="example.com, admin.example.com" />
+            <span>URL</span>
+            <input value={form.url} onChange={(event) => set('url', event.target.value)} />
             {urlLinks(form.url).length > 0 && (
               <span className="link-row">
                 {urlLinks(form.url).map((link) => (
@@ -303,86 +271,20 @@ export default function ProjectForm() {
         </div>
       </section>
 
-      {isAdmin && (
-      <section className="card form-card admin-card">
-        <div className="card-head">
-          <h2>Server</h2>
-          <span className="role-badge role-admin">Admin only</span>
-        </div>
-        <div className="grid-2">
-          <label className="field">
-            <span>Server name</span>
-            <input value={form.serverName} onChange={(event) => set('serverName', event.target.value)} />
-          </label>
-          <label className="field">
-            <span>Server OS</span>
-            <input list="oses" value={form.serverOs} onChange={(event) => set('serverOs', event.target.value)} />
-            <datalist id="oses">
-              <option value="Ubuntu" />
-              <option value="Windows" />
-              <option value="Local" />
-            </datalist>
-          </label>
-          <label className="field">
-            <span>IP</span>
-            <input value={form.ip} onChange={(event) => set('ip', event.target.value)} />
-          </label>
-          <label className="field">
-            <span>Username</span>
-            <input value={form.serverUsername} onChange={(event) => set('serverUsername', event.target.value)} autoComplete="off" />
-          </label>
-          <label className="field">
-            <span>Password</span>
-            <div className="inline-field">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={form.serverPassword}
-                onChange={(event) => set('serverPassword', event.target.value)}
-                placeholder=""
-                autoComplete="new-password"
-              />
-              <button type="button" className="btn secondary" onClick={() => setShowPassword((value) => !value)}>
-                {showPassword ? 'Hide' : 'Show'}
-              </button>
-            </div>
-            {id && form.hasPassword && !form.serverPassword && (
-              <button type="button" className="text-btn" onClick={reveal}>Reveal saved password</button>
-            )}
-            {id && form.hasPassword && (
-              <button
-                type="button"
-                className="text-btn"
-                onClick={() => {
-                  set('clearPassword', !form.clearPassword);
-                  set('serverPassword', '');
-                }}
-              >
-                {form.clearPassword ? 'Keep the saved password' : 'Remove the saved password'}
-              </button>
-            )}
-          </label>
-          <label className="field">
-            <span>Server due day <small>(day of the month, 1–31)</small></span>
-            <input
-              type="number"
-              min="1"
-              max="31"
-              value={form.serverDueDay}
-              onChange={(event) => set('serverDueDay', event.target.value)}
-            />
-          </label>
-          <label className="field">
-            <span>Monthly server cost (₹)</span>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={form.monthlyServerCost}
-              onChange={(event) => set('monthlyServerCost', event.target.value)}
-            />
-          </label>
-        </div>
-      </section>
+      {isAdmin && call && (
+        <section className="card form-card">
+          <div className="card-head">
+            <h2>Call</h2>
+            <Link to="/calls">All calls</Link>
+          </div>
+          <p className="call-phone">
+            {phoneLinks(call.phone)
+              ? <a href={phoneLinks(call.phone).tel}>{call.phone}</a>
+              : 'No phone'}
+          </p>
+          <p className="lead-note">{call.note}</p>
+          <p className="muted tiny">{[call.callerName, call.followUpAt ? followUpLabel(call.followUpAt) : ''].filter(Boolean).join(' · ')}</p>
+        </section>
       )}
 
       <div className="form-actions sticky-actions">
