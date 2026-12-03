@@ -778,6 +778,7 @@ tr.row-editing td { background: #eef6f2; }
   color: var(--muted); text-decoration: none; font-weight: 700; white-space: nowrap;
   border-bottom: 3px solid transparent;
 }
+button.tab { background: none; border-width: 0 0 3px; font: inherit; font-weight: 700; cursor: pointer; }
 .tab:hover { color: var(--ink); }
 .tab.on { color: var(--ink); border-bottom-color: var(--accent); }
 .tab-count {
@@ -806,6 +807,7 @@ tr.row-editing td { background: #eef6f2; }
 .lead-title { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
 .lead-title h3 { margin: 0; font-size: 18px; }
 .lead-note { margin: 4px 0 8px; overflow-wrap: anywhere; }
+.web-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .lead-owner { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .avatar-sm {
   width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center;

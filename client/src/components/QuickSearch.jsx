@@ -30,6 +30,7 @@ export default function QuickSearch({ open, onClose, isAdmin }) {
     { label: 'Log a call', to: '/leads/new', icon: 'phone' },
     { label: 'Follow-ups · Due now', to: '/leads/due', icon: 'leads' },
     { label: 'Follow-ups · Later', to: '/leads/later', icon: 'leads' },
+    { label: 'Website leads', to: '/website-leads', icon: 'mail' },
     { label: 'Projects', to: '/projects', icon: 'projects' },
     ...(isAdmin ? [{ label: 'Calls', to: '/calls', icon: 'phone' }] : []),
     { label: 'New project', to: '/projects/new', icon: 'plus' },
@@ -61,8 +62,8 @@ export default function QuickSearch({ open, onClose, isAdmin }) {
     }
     for (const lead of leads) {
       if (lead.status === 'Converted') continue;
-      if (match(lead.clientName, lead.phone, lead.note)) {
-        out.push({ label: lead.clientName, sub: `${lead.status === 'Open' ? 'Open lead' : 'Closed lead'}${lead.phone ? ` · ${lead.phone}` : ''}`, to: lead.status === 'Open' ? `/leads/${lead.id}/edit` : '/leads/closed', icon: 'leads', group: 'Leads' });
+      if (match(lead.clientName, lead.phone, lead.email, lead.note)) {
+        out.push({ label: lead.clientName, sub: `${lead.status === 'Open' ? 'Open lead' : 'Closed lead'}${lead.phone ? ` · ${lead.phone}` : ''}`, to: lead.source === 'Website' ? `/website-leads/${lead.id}/edit` : lead.status === 'Open' ? `/leads/${lead.id}/edit` : '/leads/closed', icon: 'leads', group: 'Leads' });
       }
     }
     return term ? out.slice(0, 30) : out.filter((item) => item.group === 'Go to');

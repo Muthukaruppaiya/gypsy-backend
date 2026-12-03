@@ -86,7 +86,7 @@ router.post('/', (req, res, next) => {
   }
 
   const enquiry = parsed.value;
-  // No owner, due now: every person sees it in Follow-ups.
+  // No owner, due now: every person sees it in Website leads and Follow-ups.
   const { rows } = await query(
     `INSERT INTO leads (client_name, phone, email, note, follow_up_at, source)
      VALUES ($1, $2, $3, $4, NOW(), 'Website')

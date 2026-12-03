@@ -35,7 +35,7 @@ export async function sendEnquiryMail(enquiry) {
     enquiry.phone ? `Mobile: ${enquiry.phone}` : null,
     enquiry.note,
     '',
-    'It is saved in Gypsy Desk under Follow-ups. Reply to this email to answer the client.',
+    'It is saved in Gypsy Desk under Website leads. Reply to this email to answer the client.',
   ].filter((line) => line !== null);
 
   await getTransport().sendMail({

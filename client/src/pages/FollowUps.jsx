@@ -58,7 +58,7 @@ function LeadRow({ lead, now, busy, grouped, onConvert, onSnooze, onStatus, onRe
             </ConfirmButton>
             <div className="lead-links">
               {overdue && <button type="button" className="text-btn" onClick={() => onSnooze(lead)}>+1 hour</button>}
-              <Link className="text-btn" to={`/leads/${lead.id}/edit`}>Edit</Link>
+              <Link className="text-btn" to={lead.source === 'Website' ? `/website-leads/${lead.id}/edit?from=follow-ups` : `/leads/${lead.id}/edit`}>Edit</Link>
               <button type="button" className="text-btn" onClick={() => onStatus(lead, 'Closed')}>Close</button>
             </div>
           </>

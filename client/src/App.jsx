@@ -11,6 +11,8 @@ import Timeline from './pages/Timeline';
 import FollowUps from './pages/FollowUps';
 import Calls from './pages/Calls';
 import ServerDetails from './pages/ServerDetails';
+import WebsiteLeads from './pages/WebsiteLeads';
+import WebsiteLeadForm from './pages/WebsiteLeadForm';
 import LeadForm from './pages/LeadForm';
 import Automation from './pages/Automation';
 import Account from './pages/Account';
@@ -67,6 +69,9 @@ export default function App() {
         <Route path="/leads/new" element={<LeadForm />} />
         <Route path="/leads/:id/edit" element={<LeadForm />} />
         <Route path="/leads/:view" element={<FollowUps />} />
+        <Route path="/website-leads" element={<WebsiteLeads />} />
+        <Route path="/website-leads/new" element={<WebsiteLeadForm />} />
+        <Route path="/website-leads/:id/edit" element={<WebsiteLeadForm />} />
         <Route path="/calls" element={<AdminOnly><Calls /></AdminOnly>} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/new" element={<ProjectForm />} />

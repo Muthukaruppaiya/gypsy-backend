@@ -47,6 +47,7 @@ export default function Layout() {
   const [attention, setAttention] = useState(0);
   const [serverOpen, setServerOpen] = useState(0);
   const [dueCalls, setDueCalls] = useState([]);
+  const [webLeads, setWebLeads] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -88,6 +89,9 @@ export default function Layout() {
     function loadCalls() {
       api('/api/leads/reminders')
         .then((rows) => { if (!ignore) setDueCalls(rows); })
+        .catch(() => {});
+      api('/api/leads/website-count')
+        .then((count) => { if (!ignore) setWebLeads(count.open); })
         .catch(() => {});
     }
     api('/api/projects/overview')
@@ -172,6 +176,10 @@ export default function Layout() {
           <NavLink to="/leads/due" className={() => (location.pathname.startsWith('/leads') && location.pathname !== '/leads/new' ? 'active' : '')}>
             <Icon name="leads" /> Follow-ups
             {dueCalls.length > 0 && <span className="badge">{dueCalls.length}</span>}
+          </NavLink>
+          <NavLink to="/website-leads">
+            <Icon name="mail" /> Website leads
+            {webLeads > 0 && <span className="badge">{webLeads}</span>}
           </NavLink>
           <NavLink to="/projects"><Icon name="projects" /> Projects</NavLink>
           {isAdmin && <NavLink to="/calls"><Icon name="phone" /> Calls</NavLink>}

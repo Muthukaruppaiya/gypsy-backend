@@ -44,6 +44,13 @@ function readLead(body, { requireWhen = true } = {}) {
   const phone = String(body.phone || '').trim();
   if (phone.length > 30) return { error: 'Phone must be 30 characters or fewer.' };
 
+  // Left out (undefined) means the caller does not change it.
+  const email = body.email === undefined ? undefined : String(body.email || '').trim();
+  if (email) {
+    if (email.length > 200) return { error: 'Email must be 200 characters or fewer.' };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a real email address.' };
+  }
+
   const note = String(body.note || '').trim();
   if (!note) return { error: 'Write what the client said.' };
   if (note.length > 1000) return { error: 'Note must be 1000 characters or fewer.' };
@@ -77,6 +84,7 @@ function readLead(body, { requireWhen = true } = {}) {
     value: {
       clientName,
       phone: phone || null,
+      email: email === undefined ? undefined : email || null,
       note,
       followUpAt,
       calledBy,
@@ -108,6 +116,13 @@ router.get('/reminders', async (req, res) => {
   res.json(rows.map(toLead));
 });
 
+router.get('/website-count', async (_req, res) => {
+  const { rows } = await query(
+    `SELECT COUNT(*)::int AS open FROM leads WHERE source = 'Website' AND status = 'Open'`,
+  );
+  res.json({ open: rows[0].open });
+});
+
 router.get('/', async (req, res) => {
   const { rows } = await query(
     `SELECT l.*, u.name AS caller_name ${LEAD_FROM} ORDER BY l.follow_up_at, l.id`,
@@ -119,15 +134,19 @@ router.post('/', async (req, res) => {
   const parsed = readLead(req.body);
   if (parsed.error) return res.status(400).json({ error: parsed.error });
   const lead = parsed.value;
-  const calledBy = lead.calledBy || req.user.id;
-  const caller = await query('SELECT id FROM users WHERE id = $1', [calledBy]);
-  if (!caller.rows[0]) return res.status(400).json({ error: 'Choose who made the call.' });
+  // A website lead can wait without an owner, so everyone sees it.
+  const source = req.body.source === 'Website' ? 'Website' : null;
+  const calledBy = lead.calledBy || (source ? null : req.user.id);
+  if (calledBy) {
+    const caller = await query('SELECT id FROM users WHERE id = $1', [calledBy]);
+    if (!caller.rows[0]) return res.status(400).json({ error: 'Choose who made the call.' });
+  }
 
   const { rows } = await query(
-    `INSERT INTO leads (client_name, phone, note, follow_up_at, called_by)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO leads (client_name, phone, email, note, follow_up_at, called_by, source)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
      RETURNING id`,
-    [lead.clientName, lead.phone, lead.note, lead.followUpAt, calledBy],
+    [lead.clientName, lead.phone, lead.email ?? null, lead.note, lead.followUpAt, calledBy, source],
   );
   res.status(201).json(toLead(await loadLead(rows[0].id)));
 });
@@ -144,9 +163,14 @@ router.put('/:id', async (req, res) => {
   const parsed = readLead({ ...req.body, status: req.body.status || existing.status });
   if (parsed.error) return res.status(400).json({ error: parsed.error });
   const lead = parsed.value;
-  const calledBy = lead.calledBy || existing.called_by || req.user.id;
-  const caller = await query('SELECT id FROM users WHERE id = $1', [calledBy]);
-  if (!caller.rows[0]) return res.status(400).json({ error: 'Choose who made the call.' });
+  let calledBy = lead.calledBy || existing.called_by || req.user.id;
+  if (existing.source === 'Website' && !lead.calledBy) {
+    calledBy = req.body.calledBy === null ? null : existing.called_by;
+  }
+  if (calledBy) {
+    const caller = await query('SELECT id FROM users WHERE id = $1', [calledBy]);
+    if (!caller.rows[0]) return res.status(400).json({ error: 'Choose who made the call.' });
+  }
 
   await query(
     `UPDATE leads SET
@@ -156,9 +180,13 @@ router.put('/:id', async (req, res) => {
       follow_up_at = $4,
       called_by = $5,
       status = $6,
+      email = $7,
       updated_at = NOW()
-     WHERE id = $7`,
-    [lead.clientName, lead.phone, lead.note, lead.followUpAt, calledBy, lead.status, id],
+     WHERE id = $8`,
+    [
+      lead.clientName, lead.phone, lead.note, lead.followUpAt, calledBy, lead.status,
+      lead.email === undefined ? existing.email : lead.email, id,
+    ],
   );
   res.json(toLead(await loadLead(id)));
 });
